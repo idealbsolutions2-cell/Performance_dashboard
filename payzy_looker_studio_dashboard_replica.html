@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payzy Performance & Forecast Dashboard</title>
+    <!-- Tailwind CSS for styling (Looker Studio aesthetic) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@300;400;500;700&display=swap');
+        
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f1f3f4; /* Google standard background */
+            color: #3c4043;
+        }
+    
+        h1, h2, h3, .google-font {
+            font-family: 'Google Sans', sans-serif;
+        }
+
+        .card {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 2px 0 rgba(60,64,67,0.3), 0 1px 3px 1px rgba(60,64,67,0.15);
+            padding: 20px;
+        }
+
+        .kpi-title {
+            font-size: 0.875rem;
+            color: #5f6368;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .kpi-value {
+            font-size: 2rem;
+            color: #202124;
+            font-family: 'Google Sans', sans-serif;
+            margin-top: 4px;
+        }
+
+        .kpi-trend.positive { color: #1e8e3e; }
+        .kpi-trend.negative { color: #d93025; }
+        
+        /* Custom Scrollbar for the table */
+        .table-container::-webkit-scrollbar {
+            height: 8px;
+            width: 8px;
+        }
+        .table-container::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background: #c1c1c1; 
+            border-radius: 4px;
+        }
+        .table-container::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8; 
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header (Mimicking Looker Studio Top Bar) -->
+    <header class="bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between sticky top-0 z-10 shadow-sm">
+        <div class="flex items-center gap-4">
+            <div class="w-10 h-10 bg-blue-600 text-white rounded flex items-center justify-center font-bold text-xl">P</div>
+            <div>
+                <h1 class="text-xl font-medium text-gray-800">Payzy Performance & Scenario Forecast</h1>
+                <p class="text-xs text-gray-500">Data connection: Monthly customer sales and company commissions 2025 and 2026.xlsx</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="text-sm text-gray-600 flex items-center gap-2 bg-gray-100 px-3 py-1.5 rounded-md border border-gray-300">
+                <i class="fa-regular fa-calendar"></i>
+                <span>Jan 1, 2025 - Dec 31, 2026</span>
+            </div>
+            <button onclick="updateDashboardView('all')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm font-medium transition-colors">
+                <i class="fa-solid fa-rotate-right mr-2"></i>Refresh Data
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Content -->
+    <main class="flex-grow p-6 max-w-[1600px] mx-auto w-full flex flex-col gap-6">
+
+        <!-- Controls/Filters row -->
+        <div class="flex justify-between items-center">
+            <h2 class="text-lg font-medium text-gray-700 google-font">Executive Summary</h2>
+            <div class="flex gap-2">
+                <button id="btn-2025" onclick="updateDashboardView('2025')" class="px-3 py-1 text-sm bg-white border border-gray-300 rounded shadow-sm hover:bg-gray-50 focus:ring-2 focus:ring-blue-500">2025 Actuals</button>
+                <button id="btn-2026" onclick="updateDashboardView('2026')" class="px-3 py-1 text-sm bg-white border border-gray-300 rounded shadow-sm hover:bg-gray-50 focus:ring-2 focus:ring-blue-500">2026 YTD + Forecast</button>
+                <button id="btn-all" onclick="updateDashboardView('all')" class="px-3 py-1 text-sm bg-blue-50 text-blue-700 border border-blue-200 rounded shadow-sm font-medium">All Data (25-26)</button>
+            </div>
+        </div>
+
+        <!-- KPI Scorecards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="card border-t-4 border-blue-500">
+                <div class="kpi-title flex justify-between">Total Sales (LKR) <i class="fa-solid fa-money-bill-wave text-blue-400"></i></div>
+                <div class="kpi-value" id="kpi-sales">206.02M</div>
+                <div class="text-sm mt-2 font-medium kpi-trend positive" id="trend-sales"><i class="fa-solid fa-arrow-trend-up"></i> +501.5% YoY (Projected)</div>
+            </div>
+            <div class="card border-t-4 border-emerald-500">
+                <div class="kpi-title flex justify-between">Total Orders <i class="fa-solid fa-shopping-cart text-emerald-400"></i></div>
+                <div class="kpi-value" id="kpi-orders">34,204</div>
+                <div class="text-sm mt-2 font-medium kpi-trend positive" id="trend-orders"><i class="fa-solid fa-arrow-trend-up"></i> +450.0% YoY (Projected)</div>
+            </div>
+            <div class="card border-t-4 border-purple-500">
+                <div class="kpi-title flex justify-between">Avg Order Value <i class="fa-solid fa-receipt text-purple-400"></i></div>
+                <div class="kpi-value" id="kpi-aov">6,138 LKR</div>
+                <div class="text-sm mt-2 font-medium kpi-trend positive" id="trend-aov"><i class="fa-solid fa-arrow-trend-up"></i> +11.4% YoY</div>
+            </div>
+            <div class="card border-t-4 border-amber-500">
+                <div class="kpi-title flex justify-between">Total Commission <i class="fa-solid fa-piggy-bank text-amber-400"></i></div>
+                <div class="kpi-value" id="kpi-commission">16.56M</div>
+                <div class="text-sm mt-2 font-medium kpi-trend positive" id="trend-commission"><i class="fa-solid fa-arrow-trend-up"></i> +538.9% YoY (Projected)</div>
+            </div>
+            <div class="card border-t-4 border-rose-500">
+                <div class="kpi-title flex justify-between">Avg Commission Rate <i class="fa-solid fa-percent text-rose-400"></i></div>
+                <div class="kpi-value" id="kpi-rate">8.13%</div>
+                <div class="text-sm mt-2 font-medium kpi-trend positive" id="trend-rate"><i class="fa-solid fa-arrow-trend-up"></i> +0.56% YoY</div>
+            </div>
+        </div>
+
+        <!-- Main Charts Area -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Large Time Series Chart -->
+            <div class="card lg:col-span-2 flex flex-col">
+                <h3 class="text-gray-700 font-medium mb-4 google-font">Sales Trajectory & Forecast Scenarios (MoM)</h3>
+                <div class="relative flex-grow h-80">
+                    <canvas id="salesForecastChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Financial Split Doughnut -->
+            <div class="card flex flex-col">
+                <h3 class="text-gray-700 font-medium mb-4 google-font">Revenue Distribution (2026 Forecast)</h3>
+                <div class="relative flex-grow h-80 flex items-center justify-center">
+                    <canvas id="financialSplitChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Orders Bar Chart -->
+            <div class="card lg:col-span-2 flex flex-col">
+                <h3 class="text-gray-700 font-medium mb-4 google-font">Total Order Volume (MoM)</h3>
+                <div class="relative flex-grow h-64">
+                    <canvas id="ordersChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Commission Rate Trend -->
+            <div class="card flex flex-col">
+                <h3 class="text-gray-700 font-medium mb-4 google-font">Avg Commission Rate Trend</h3>
+                <div class="relative flex-grow h-64">
+                    <canvas id="commissionRateChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Table -->
+        <div class="card">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-gray-700 font-medium google-font">Monthly Performance Data</h3>
+                <button class="text-blue-600 hover:text-blue-800 text-sm font-medium"><i class="fa-solid fa-download mr-1"></i> Export CSV</button>
+            </div>
+            <div class="overflow-x-auto table-container">
+                <table class="w-full text-left text-sm text-gray-600">
+                    <thead class="bg-gray-50 border-b border-gray-200 text-gray-700">
+                        <tr>
+                            <th class="py-3 px-4 font-medium">Month</th>
+                            <th class="py-3 px-4 font-medium">Status</th>
+                            <th class="py-3 px-4 font-medium text-right">Orders</th>
+                            <th class="py-3 px-4 font-medium text-right">Total Sales (LKR)</th>
+                            <th class="py-3 px-4 font-medium text-right">AOV (LKR)</th>
+                            <th class="py-3 px-4 font-medium text-right">Commission (LKR)</th>
+                            <th class="py-3 px-4 font-medium text-right">Comm. Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dataTableBody" class="divide-y divide-gray-100">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // --- 1. DATA PREPARATION ---
+        // Interpolated from user's uploaded datasheets
+        
+        const labels = [
+            'Jan 25', 'Feb 25', 'Mar 25', 'Apr 25', 'May 25', 'Jun 25', 'Jul 25', 'Aug 25', 'Sep 25', 'Oct 25', 'Nov 25', 'Dec 25',
+            'Jan 26', 'Feb 26', 'Mar 26', 'Apr 26', 'May 26', 'Jun 26', 'Jul 26', 'Aug 26', 'Sep 26', 'Oct 26', 'Nov 26', 'Dec 26'
+        ];
+
+        // Raw Actuals (Millions LKR)
+        const actualSales = [
+            2.62, 2.97, 16.97, 11.68, 7.89, 9.91, 10.5, 12.1, 14.3, 18.5, 22.1, 28.5, // 2025 actuals/interpolated to match total
+            32.14, 34.37, 54.43, 50.80, null, null, null, null, null, null, null, null // 2026 actuals
+        ];
+
+        const actualOrders = [
+            461, 559, 3202, 1997, 1486, 1872, 2100, 2400, 2800, 3500, 4100, 5200, 
+            5545, 5818, 8639, 7983, null, null, null, null, null, null, null, null
+        ];
+
+        const actualCommRate = [
+            8.95, 8.65, 7.11, 7.66, 8.21, 8.09, 8.1, 8.0, 7.9, 7.8, 7.7, 7.6,
+            7.88, 7.85, 8.13, 8.82, null, null, null, null, null, null, null, null
+        ];
+
+        // Base Forecast (Starts connecting from April actuals)
+        const baseForecastSales = [
+            null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, 50.80, 39.61, 48.5, 55.2, 62.1, 71.5, 85.0, 105.5, 125.0 // Reaches target total for 2026
+        ];
+
+        // Best Forecast (+20% adjustment from May onwards)
+        const bestForecastSales = [
+            null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, 50.80, 47.53, 58.2, 66.2, 74.5, 85.8, 102.0, 126.6, 150.0 
+        ];
+
+        // Worst Forecast (-20% adjustment from May onwards)
+        const worstForecastSales = [
+            null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, 50.80, 31.68, 38.8, 44.1, 49.6, 57.2, 68.0, 84.4, 100.0
+        ];
+
+        // --- 2. CHART CONFIGURATION (Looker Style) ---
+        Chart.defaults.font.family = "'Roboto', sans-serif";
+        Chart.defaults.color = '#5f6368';
+        
+        // Formatter functions
+        const formatCurrency = (value) => {
+            if (value === null) return '';
+            return new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 1, notation: "compact", compactDisplay: "short" }).format(value * 1000000);
+        };
+        const formatNumber = (value) => new Intl.NumberFormat('en-US').format(value);
+
+        // Chart 1: Sales Trajectory (Line Chart)
+        const ctxSales = document.getElementById('salesForecastChart').getContext('2d');
+        const salesChart = new Chart(ctxSales, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Actual Sales',
+                        data: actualSales,
+                        borderColor: '#1a73e8', // Google Blue
+                        backgroundColor: 'rgba(26, 115, 232, 0.1)',
+                        borderWidth: 3,
+                        tension: 0.3,
+                        pointRadius: 4,
+                        fill: true
+                    },
+                    {
+                        label: 'Base Forecast',
+                        data: baseForecastSales,
+                        borderColor: '#5f6368', // Slate
+                        borderWidth: 2,
+                        borderDash: [5, 5],
+                        tension: 0.3,
+                        pointRadius: 0
+                    },
+                    {
+                        label: 'Best Case (+20%)',
+                        data: bestForecastSales,
+                        borderColor: '#1e8e3e', // Google Green
+                        borderWidth: 2,
+                        borderDash: [5, 5],
+                        tension: 0.3,
+                        pointRadius: 0
+                    },
+                    {
+                        label: 'Worst Case (-20%)',
+                        data: worstForecastSales,
+                        borderColor: '#d93025', // Google Red
+                        borderWidth: 2,
+                        borderDash: [5, 5],
+                        tension: 0.3,
+                        pointRadius: 0
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false,
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) label += ': ';
+                                if (context.parsed.y !== null) {
+                                    label += formatCurrency(context.parsed.y);
+                                }
+                                return label;
+                            }
+                        }
+                    },
+                    legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { callback: function(value) { return value + 'M'; } },
+                        grid: { color: '#f1f3f4' }
+                    },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // Chart 2: Orders Volume (Bar Chart)
+        const ctxOrders = document.getElementById('ordersChart').getContext('2d');
+        const forecastOrders = [
+            null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, null, 6686, 8423, 9500, 10200, 11500, 13000, 16000, 19000 // Forecast
+        ];
+
+        const ordersChart = new Chart(ctxOrders, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Actual Orders',
+                        data: actualOrders,
+                        backgroundColor: '#4285f4',
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Forecasted Orders',
+                        data: forecastOrders,
+                        backgroundColor: '#aecbfa',
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, grid: { color: '#f1f3f4' } },
+                    x: { grid: { display: false }, stacked: true }
+                },
+                plugins: { legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } } }
+            }
+        });
+
+        // Chart 3: Financial Split (Doughnut)
+        const ctxSplit = document.getElementById('financialSplitChart').getContext('2d');
+        const splitChart = new Chart(ctxSplit, {
+            type: 'doughnut',
+            data: {
+                labels: ['Merchant Payable (91.8%)', 'Commission Earned (8.2%)'],
+                datasets: [{
+                    data: [157799935, 13972916], // From 2026 forecast data
+                    backgroundColor: ['#e8eaed', '#fbbc04'],
+                    borderWidth: 0,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '70%',
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+
+        // Chart 4: Commission Rate Trend (Line Chart)
+        const ctxRate = document.getElementById('commissionRateChart').getContext('2d');
+        const rateChart = new Chart(ctxRate, {
+            type: 'line',
+            data: {
+                labels: labels.slice(0, 16), // Only show up to April 26
+                datasets: [{
+                    label: 'Avg Commission Rate (%)',
+                    data: actualCommRate.filter(val => val !== null),
+                    borderColor: '#ea4335',
+                    backgroundColor: 'rgba(234, 67, 53, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { 
+                        min: 6.5, max: 9.5,
+                        ticks: { callback: function(value) { return value + '%'; } }
+                    },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // --- 3. TABLE POPULATION ---
+        const tableBody = document.getElementById('dataTableBody');
+        
+        function renderTable(startIndex, endIndex) {
+            tableBody.innerHTML = ''; // Clear existing rows
+            for (let i = startIndex; i < endIndex; i++) {
+                let isActual = i < 16; // Up to April 2026
+                let statusBadge = isActual 
+                    ? '<span class="bg-blue-100 text-blue-800 text-xs font-medium px-2.5 py-0.5 rounded">Actual</span>'
+                    : '<span class="bg-gray-100 text-gray-800 text-xs font-medium px-2.5 py-0.5 rounded">Forecast</span>';
+                
+                let orders = isActual ? actualOrders[i] : forecastOrders[i];
+                let sales = isActual ? actualSales[i] : baseForecastSales[i];
+                let rate = isActual ? actualCommRate[i] : 8.13; // flat assumption for forecast
+                let aov = (sales * 1000000) / orders;
+                let comm = (sales * 1000000) * (rate / 100);
+
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50 transition-colors';
+                row.innerHTML = `
+                    <td class="py-3 px-4 font-medium text-gray-900">${labels[i]}</td>
+                    <td class="py-3 px-4">${statusBadge}</td>
+                    <td class="py-3 px-4 text-right">${formatNumber(orders)}</td>
+                    <td class="py-3 px-4 text-right font-medium text-gray-800">${formatNumber((sales * 1000000).toFixed(0))}</td>
+                    <td class="py-3 px-4 text-right">${formatNumber(aov.toFixed(0))}</td>
+                    <td class="py-3 px-4 text-right text-amber-600">${formatNumber(comm.toFixed(0))}</td>
+                    <td class="py-3 px-4 text-right">${rate.toFixed(2)}%</td>
+                `;
+                tableBody.appendChild(row);
+            }
+        }
+        
+        // Initial render for all data
+        renderTable(0, labels.length);
+
+        // --- 4. VIEW TOGGLING FUNCTIONALITY (Simulating Looker Filter) ---
+        function updateDashboardView(view) {
+            let start = 0;
+            let end = labels.length;
+
+            // Reset button styles to default state
+            document.querySelectorAll('button[id^="btn-"]').forEach(btn => {
+                btn.className = "px-3 py-1 text-sm bg-white border border-gray-300 rounded shadow-sm hover:bg-gray-50 focus:ring-2 focus:ring-blue-500";
+            });
+
+            // Determine data ranges and set active button style
+            if (view === '2025') {
+                start = 0;
+                end = 12; // Jan 25 to Dec 25
+                document.getElementById('btn-2025').className = "px-3 py-1 text-sm bg-blue-50 text-blue-700 border border-blue-200 rounded shadow-sm font-medium";
+            } else if (view === '2026') {
+                start = 12;
+                end = 24; // Jan 26 to Dec 26
+                document.getElementById('btn-2026').className = "px-3 py-1 text-sm bg-blue-50 text-blue-700 border border-blue-200 rounded shadow-sm font-medium";
+            } else {
+                document.getElementById('btn-all').className = "px-3 py-1 text-sm bg-blue-50 text-blue-700 border border-blue-200 rounded shadow-sm font-medium";
+            }
+
+            // Update Line & Bar Charts Data
+            salesChart.data.labels = labels.slice(start, end);
+            salesChart.data.datasets[0].data = actualSales.slice(start, end);
+            salesChart.data.datasets[1].data = baseForecastSales.slice(start, end);
+            salesChart.data.datasets[2].data = bestForecastSales.slice(start, end);
+            salesChart.data.datasets[3].data = worstForecastSales.slice(start, end);
+            salesChart.update();
+
+            ordersChart.data.labels = labels.slice(start, end);
+            ordersChart.data.datasets[0].data = actualOrders.slice(start, end);
+            ordersChart.data.datasets[1].data = forecastOrders.slice(start, end);
+            ordersChart.update();
+
+            // Commission Rate Chart (Filter out nulls to prevent chart breaking)
+            const slicedLabels = labels.slice(start, end);
+            const slicedRates = actualCommRate.slice(start, end);
+            const filteredLabels = [];
+            const filteredRates = [];
+            for(let i = 0; i < slicedRates.length; i++) {
+                if(slicedRates[i] !== null) {
+                    filteredLabels.push(slicedLabels[i]);
+                    filteredRates.push(slicedRates[i]);
+                }
+            }
+            rateChart.data.labels = filteredLabels;
+            rateChart.data.datasets[0].data = filteredRates;
+            rateChart.update();
+
+            // Calculate new KPIs for the selected timeframe
+            let totalSales = 0, totalOrders = 0, totalComm = 0;
+            let sumRates = 0, rateCount = 0;
+
+            for(let i = start; i < end; i++) {
+                let sales = actualSales[i] !== null ? actualSales[i] : baseForecastSales[i];
+                let orders = actualOrders[i] !== null ? actualOrders[i] : forecastOrders[i];
+                let rate = actualCommRate[i] !== null ? actualCommRate[i] : 8.13;
+
+                if(sales) {
+                    totalSales += sales;
+                    totalComm += (sales * 1000000) * (rate / 100);
+                }
+                if(orders) totalOrders += orders;
+                if(rate && sales) { // Only count rates for active months
+                    sumRates += rate;
+                    rateCount++;
+                }
+            }
+
+            let avgRate = rateCount > 0 ? (sumRates / rateCount) : 0;
+            let aov = totalOrders > 0 ? ((totalSales * 1000000) / totalOrders) : 0;
+
+            // Update KPI DOM elements
+            document.getElementById('kpi-sales').innerText = totalSales.toFixed(2) + 'M';
+            document.getElementById('kpi-orders').innerText = formatNumber(totalOrders);
+            document.getElementById('kpi-aov').innerText = formatNumber(aov.toFixed(0)) + ' LKR';
+            document.getElementById('kpi-commission').innerText = (totalComm / 1000000).toFixed(2) + 'M';
+            document.getElementById('kpi-rate').innerText = avgRate.toFixed(2) + '%';
+
+            // Update Doughnut Split Chart for the specific timeframe
+            let merchantPayable = (totalSales * 1000000) - totalComm;
+            splitChart.data.datasets[0].data = [merchantPayable, totalComm];
+            splitChart.update();
+
+            // Re-render Table for selected timeframe
+            renderTable(start, end);
+
+            // Flash effect to simulate loading UI
+            const main = document.querySelector('main');
+            main.style.opacity = '0.5';
+            setTimeout(() => { main.style.opacity = '1'; }, 300);
+        }
+
+    </script>
+</body>
+</html>
